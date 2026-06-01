@@ -1,0 +1,121 @@
+<!-- templates/home.html -->
+{% extends "base.html" %}
+
+{% block title %}Home - Federated Loan Prediction{% endblock %}
+
+{% block content %}
+<div class="hero-section" style="text-align: center; padding: 4rem 2rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%); border-radius: 20px; margin-bottom: 3rem;">
+    <h1 style="font-size: 3.5rem; margin-bottom: 1rem; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800;">
+        <i class="fas fa-shield-alt"></i> FedLoan AI
+    </h1>
+    <p style="font-size: 1.3rem; color: var(--gray); max-width: 800px; margin: 0 auto 3rem; line-height: 1.8;">
+        Advanced Federated Learning System for Secure, Private, and Accurate Loan Approval Predictions
+    </p>
+    
+    {% if 'user_id' not in session %}
+    <div style="display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap;">
+        <a href="{{ url_for('register') }}" class="btn btn-primary" style="padding: 1rem 2.5rem; font-size: 1.1rem;">
+            <i class="fas fa-rocket"></i> Get Started Free
+        </a>
+        <a href="{{ url_for('login') }}" class="btn btn-secondary" style="padding: 1rem 2.5rem; font-size: 1.1rem;">
+            <i class="fas fa-sign-in-alt"></i> Sign In
+        </a>
+    </div>
+    {% else %}
+    <div style="display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap;">
+        <a href="{{ url_for('predict') }}" class="btn btn-primary" style="padding: 1rem 2.5rem; font-size: 1.1rem;">
+            <i class="fas fa-calculator"></i> Make Prediction
+        </a>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary" style="padding: 1rem 2.5rem; font-size: 1.1rem;">
+            <i class="fas fa-chart-line"></i> View Dashboard
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Features Section -->
+<div class="card fade-in" style="margin-bottom: 3rem;">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fas fa-star"></i> Why Choose FedLoan AI?
+        </h2>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem;">
+        <div style="text-align: center; padding: 1.5rem;">
+            <div style="width: 80px; height: 80px; background: var(--gradient); border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; font-size: 2rem; color: white;">
+                <i class="fas fa-lock"></i>
+            </div>
+            <h3 style="margin-bottom: 1rem; color: var(--primary);">Privacy First</h3>
+            <p style="color: var(--gray);">Federated learning ensures data never leaves your device while maintaining high prediction accuracy.</p>
+        </div>
+        
+        <div style="text-align: center; padding: 1.5rem;">
+            <div style="width: 80px; height: 80px; background: var(--gradient); border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; font-size: 2rem; color: white;">
+                <i class="fas fa-brain"></i>
+            </div>
+            <h3 style="margin-bottom: 1rem; color: var(--primary);">AI-Powered</h3>
+            <p style="color: var(--gray);">Advanced neural networks and ensemble methods provide precise loan approval predictions.</p>
+        </div>
+        
+        <div style="text-align: center; padding: 1.5rem;">
+            <div style="width: 80px; height: 80px; background: var(--gradient); border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; font-size: 2rem; color: white;">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <h3 style="margin-bottom: 1rem; color: var(--primary);">Explainable AI</h3>
+            <p style="color: var(--gray);">LIME explanations help you understand why decisions are made with transparent insights.</p>
+        </div>
+    </div>
+</div>
+
+<!-- How It Works -->
+<div class="card fade-in">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fas fa-cogs"></i> How It Works
+        </h2>
+    </div>
+    
+    <div style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 2rem;">
+        <div style="flex: 1; min-width: 250px; text-align: center;">
+            <div style="font-size: 3rem; color: var(--primary); margin-bottom: 1rem;">1</div>
+            <h3 style="margin-bottom: 1rem; color: var(--primary);">Enter Details</h3>
+            <p style="color: var(--gray);">Provide applicant and loan information through our secure interface.</p>
+        </div>
+        
+        <div style="flex: 1; min-width: 250px; text-align: center;">
+            <div style="font-size: 3rem; color: var(--primary); margin-bottom: 1rem;">2</div>
+            <h3 style="margin-bottom: 1rem; color: var(--primary);">Federated Analysis</h3>
+            <p style="color: var(--gray);">Multiple AI models analyze data while preserving privacy.</p>
+        </div>
+        
+        <div style="flex: 1; min-width: 250px; text-align: center;">
+            <div style="font-size: 3rem; color: var(--primary); margin-bottom: 1rem;">3</div>
+            <h3 style="margin-bottom: 1rem; color: var(--primary);">Get Results</h3>
+            <p style="color: var(--gray);">Receive instant predictions with detailed explanations and risk factors.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Model Status -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h3 style="color: var(--primary); margin-bottom: 0.5rem;">
+                <i class="fas fa-server"></i> System Status
+            </h3>
+            <p style="color: var(--gray);">
+                {% if models_loaded %}
+                All AI models are loaded and ready for predictions
+                {% else %}
+                Running in demo mode - predictions are simulated
+                {% endif %}
+            </p>
+        </div>
+        <div class="model-status">
+            <span class="status-indicator {% if models_loaded %}status-active{% else %}status-demo{% endif %}"></span>
+            <span>{% if models_loaded %}Models Active{% else %}Demo Mode{% endif %}</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

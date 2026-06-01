@@ -1,0 +1,434 @@
+<!-- templates/prediction_result.html -->
+{% extends "base.html" %}
+
+{% block title %}Prediction Result - FedLoan AI{% endblock %}
+
+{% block content %}
+<div style="text-align: center; margin-bottom: 3rem;">
+    <h1 style="color: var(--primary); margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; gap: 10px;">
+        <i class="fas fa-chart-line"></i> Prediction Result
+        {% if not models_loaded %}
+        <span class="model-status">
+            <span class="status-indicator status-demo"></span>
+            <span>Demo Result</span>
+        </span>
+        {% endif %}
+    </h1>
+    <p style="color: var(--gray); font-size: 1.1rem;">
+        Analysis completed using {% if models_loaded %}federated learning AI{% else %}simulated analysis{% endif %}
+    </p>
+</div>
+
+<!-- Result Card -->
+<div class="card fade-in" style="border-left: 8px solid {% if prediction.status == 'Approved' %}var(--success){% else %}var(--danger){% endif %};">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2rem; margin-bottom: 2rem;">
+        <div style="flex: 1;">
+            <h2 style="color: {% if prediction.status == 'Approved' %}var(--success){% else %}var(--danger){% endif %}; display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem;">
+                <i class="fas fa-{% if prediction.status == 'Approved' %}check-circle{% else %}times-circle{% endif %}"></i>
+                Loan {{ prediction.status.upper() }}
+            </h2>
+            <p style="color: var(--gray);">
+                {% if prediction.status == 'Approved' %}
+                <i class="fas fa-thumbs-up"></i> This application meets the approval criteria
+                {% else %}
+                <i class="fas fa-thumbs-down"></i> This application does not meet the approval criteria
+                {% endif %}
+            </p>
+        </div>
+        <div style="text-align: center; padding: 1.5rem 2rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%); border-radius: 15px; min-width: 200px;">
+            <div style="font-size: 2.5rem; font-weight: 800; color: var(--primary); margin-bottom: 0.5rem;">
+                {{ "%.1f"|format(prediction.final_probability * 100) }}%
+            </div>
+            <div style="color: var(--gray); font-weight: 500;">Approval Probability</div>
+        </div>
+    </div>
+    
+    <!-- Probability Visualization -->
+    <div class="progress-container">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+            <span style="color: var(--gray);">Low Risk</span>
+            <span style="color: var(--gray);">High Risk</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {{ prediction.final_probability * 100 }}%; 
+                background: {% if prediction.status == 'Approved' %}var(--success){% else %}var(--danger){% endif %};">
+            </div>
+            <div style="position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--dark); opacity: 0.3;"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 0.5rem;">
+            <span style="color: var(--gray); font-size: 0.9rem;">0%</span>
+            <span style="color: var(--gray); font-size: 0.9rem;">50%</span>
+            <span style="color: var(--gray); font-size: 0.9rem;">100%</span>
+        </div>
+        <div style="text-align: center; margin-top: 0.5rem;">
+            <span style="color: var(--gray); font-size: 0.85rem;">
+                {% if prediction.final_probability > 0.7 %}
+                <i class="fas fa-check-circle" style="color: var(--success);"></i> Strong Approval
+                {% elif prediction.final_probability > 0.5 %}
+                <i class="fas fa-info-circle" style="color: var(--warning);"></i> Marginal Approval
+                {% elif prediction.final_probability > 0.3 %}
+                <i class="fas fa-exclamation-triangle" style="color: var(--warning);"></i> Marginal Rejection
+                {% else %}
+                <i class="fas fa-times-circle" style="color: var(--danger);"></i> Strong Rejection
+                {% endif %}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Applicant Summary -->
+<div class="card fade-in">
+    <h3 class="card-title">
+        <i class="fas fa-clipboard-list"></i> Applicant Summary (13 Factors)
+    </h3>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem;">
+        <!-- Personal Information -->
+        <div>
+            <h4 style="color: var(--primary); margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--light-gray);">
+                <i class="fas fa-user"></i> Personal Information
+            </h4>
+            <table style="width: 100%;">
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray); width: 60%;">Age:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.person_age }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Gender:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.person_gender }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Education:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.person_education }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Employment Exp:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.person_emp_exp }} years</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Home Ownership:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.person_home_ownership }}</td>
+                </tr>
+            </table>
+        </div>
+        
+        <!-- Financial Information -->
+        <div>
+            <h4 style="color: var(--primary); margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--light-gray);">
+                <i class="fas fa-chart-line"></i> Financial Information
+            </h4>
+            <table style="width: 100%;">
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray); width: 60%;">Annual Income:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">${{ "{:,.0f}".format(input_data.person_income) }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Loan Amount:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right; color: var(--primary);">${{ "{:,.0f}".format(input_data.loan_amnt) }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Interest Rate:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.loan_int_rate }}%</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Loan Purpose:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.loan_intent }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Debt-to-Income:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ "%.1f"|format(input_data.loan_percent_income * 100) }}%</td>
+                </tr>
+            </table>
+        </div>
+        
+        <!-- Credit Information -->
+        <div>
+            <h4 style="color: var(--primary); margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--light-gray);">
+                <i class="fas fa-credit-card"></i> Credit Information
+            </h4>
+            <table style="width: 100%;">
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray); width: 60%;">Credit Score:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">
+                        {{ input_data.credit_score }}
+                        {% if input_data.credit_score >= 700 %}
+                        <span style="color: var(--success); margin-left: 0.5rem;">✓</span>
+                        {% elif input_data.credit_score >= 600 %}
+                        <span style="color: var(--warning); margin-left: 0.5rem;">⚠</span>
+                        {% else %}
+                        <span style="color: var(--danger); margin-left: 0.5rem;">✗</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Credit History:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ input_data.cb_person_cred_hist_length }} years</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Previous Defaults:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">
+                        {% if input_data.previous_loan_defaults_on_file == 'Yes' %}
+                        <span style="color: var(--danger);">Yes</span>
+                        {% else %}
+                        <span style="color: var(--success);">No</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Loan-to-Income:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">{{ "%.1f"|format((input_data.loan_amnt / input_data.person_income) * 100) }}%</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.75rem 0; color: var(--gray);">Monthly Payment:</td>
+                    <td style="padding: 0.75rem 0; font-weight: 600; text-align: right;">
+                        {% set monthly_rate = input_data.loan_int_rate / 100 / 12 %}
+                        {% set months = 36 %}
+                        {% set payment = (input_data.loan_amnt * monthly_rate) / (1 - (1 + monthly_rate) ** -months) %}
+                        ${{ "%.0f"|format(payment) }}
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Risk Assessment -->
+<div class="card fade-in">
+    <h3 class="card-title" style="color: {% if prediction.status == 'Approved' %}var(--success){% else %}var(--danger){% endif %};">
+        <i class="fas fa-chart-pie"></i> Risk Assessment
+    </h3>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
+        <div style="padding: 1.5rem; border-radius: 10px; background: {% if input_data.credit_score >= 700 %}linear-gradient(135deg, rgba(76, 201, 240, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% elif input_data.credit_score >= 600 %}linear-gradient(135deg, rgba(248, 150, 30, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% else %}linear-gradient(135deg, rgba(247, 37, 133, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% endif %};">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 50px; height: 50px; border-radius: 10px; background: {% if input_data.credit_score >= 700 %}var(--success){% elif input_data.credit_score >= 600 %}var(--warning){% else %}var(--danger){% endif %}; 
+                    display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem;">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div>
+                    <div style="font-weight: 600; color: var(--dark);">Credit Score</div>
+                    <div style="font-size: 1.5rem; font-weight: 700; color: {% if input_data.credit_score >= 700 %}var(--success){% elif input_data.credit_score >= 600 %}var(--warning){% else %}var(--danger){% endif %};">
+                        {{ input_data.credit_score }}
+                    </div>
+                </div>
+            </div>
+            <div style="color: var(--gray); font-size: 0.9rem;">
+                {% if input_data.credit_score >= 700 %}
+                Excellent credit - Low risk
+                {% elif input_data.credit_score >= 600 %}
+                Good credit - Moderate risk
+                {% else %}
+                Poor credit - High risk
+                {% endif %}
+            </div>
+        </div>
+        
+        <div style="padding: 1.5rem; border-radius: 10px; background: {% if input_data.loan_percent_income <= 0.3 %}linear-gradient(135deg, rgba(76, 201, 240, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% elif input_data.loan_percent_income <= 0.4 %}linear-gradient(135deg, rgba(248, 150, 30, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% else %}linear-gradient(135deg, rgba(247, 37, 133, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% endif %};">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 50px; height: 50px; border-radius: 10px; background: {% if input_data.loan_percent_income <= 0.3 %}var(--success){% elif input_data.loan_percent_income <= 0.4 %}var(--warning){% else %}var(--danger){% endif %}; 
+                    display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem;">
+                    <i class="fas fa-balance-scale"></i>
+                </div>
+                <div>
+                    <div style="font-weight: 600; color: var(--dark);">Debt-to-Income</div>
+                    <div style="font-size: 1.5rem; font-weight: 700; color: {% if input_data.loan_percent_income <= 0.3 %}var(--success){% elif input_data.loan_percent_income <= 0.4 %}var(--warning){% else %}var(--danger){% endif %};">
+                        {{ "%.1f"|format(input_data.loan_percent_income * 100) }}%
+                    </div>
+                </div>
+            </div>
+            <div style="color: var(--gray); font-size: 0.9rem;">
+                {% if input_data.loan_percent_income <= 0.3 %}
+                Low debt burden - Good
+                {% elif input_data.loan_percent_income <= 0.4 %}
+                Moderate debt burden - Acceptable
+                {% else %}
+                High debt burden - Concern
+                {% endif %}
+            </div>
+        </div>
+        
+        <div style="padding: 1.5rem; border-radius: 10px; background: {% if input_data.previous_loan_defaults_on_file == 'No' %}linear-gradient(135deg, rgba(76, 201, 240, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% else %}linear-gradient(135deg, rgba(247, 37, 133, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%){% endif %};">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 50px; height: 50px; border-radius: 10px; background: {% if input_data.previous_loan_defaults_on_file == 'No' %}var(--success){% else %}var(--danger){% endif %}; 
+                    display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div>
+                    <div style="font-weight: 600; color: var(--dark);">Default History</div>
+                    <div style="font-size: 1.5rem; font-weight: 700; color: {% if input_data.previous_loan_defaults_on_file == 'No' %}var(--success){% else %}var(--danger){% endif %};">
+                        {% if input_data.previous_loan_defaults_on_file == 'Yes' %}Yes{% else %}No{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div style="color: var(--gray); font-size: 0.9rem;">
+                {% if input_data.previous_loan_defaults_on_file == 'No' %}
+                No previous defaults - Good
+                {% else %}
+                Previous defaults - High risk
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- LIME Explanation -->
+{% if lime_image %}
+<div class="card fade-in">
+    <h3 class="card-title">
+        <i class="fas fa-chart-bar"></i> AI Explanation (LIME)
+    </h3>
+    <p style="color: var(--gray); margin-bottom: 1.5rem;">
+        This chart shows which features contributed most to the prediction. Positive values support approval, negative values support rejection.This columns shows hidden feature names, Because during training instead of taking feature names weights are taken from local clients due to data safety.
+    </p>
+    
+    <div style="text-align: center; padding: 2rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.05) 0%, rgba(114, 9, 183, 0.05) 100%); border-radius: 10px;">
+        <img src="data:image/png;base64,{{ lime_image }}" alt="LIME Explanation" 
+             style="max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);">
+    </div>
+</div>
+{% endif %}
+
+<!-- Action Buttons -->
+<div style="display: flex; justify-content: center; gap: 1.5rem; margin-top: 3rem; flex-wrap: wrap;">
+    <a href="{{ url_for('predict') }}" class="btn btn-primary" style="padding: 1rem 2.5rem;">
+        <i class="fas fa-redo"></i> New Prediction
+    </a>
+    <a href="{{ url_for('view_prediction', prediction_id=prediction.id) }}" class="btn btn-secondary" style="padding: 1rem 2.5rem;">
+        <i class="fas fa-eye"></i> View Details
+    </a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary" style="padding: 1rem 2.5rem;">
+        <i class="fas fa-home"></i> Dashboard
+    </a>
+</div>
+
+<!-- Prediction Analytics - FIXED CHART -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-chart-line"></i> Prediction Analytics
+    </h3>
+    <p style="color: var(--gray); margin-bottom: 1.5rem;">
+        This chart shows the distribution of approval probability across different risk categories.
+    </p>
+    <div class="chart-container">
+        <canvas id="predictionChart"></canvas>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // FIXED: Prediction Analytics Chart
+    const ctx = document.getElementById('predictionChart').getContext('2d');
+    
+    const prob = {{ prediction.final_probability * 100 }};
+    
+    // CORRECTED: Higher probability means lower risk
+    // For approval (high probability): Show more in low risk, less in high risk
+    // For rejection (low probability): Show more in high risk, less in low risk
+    
+    let lowRisk, mediumRisk, highRisk;
+    
+    if (prob >= 70) {
+        // Strong approval: Mostly low risk
+        lowRisk = 70;
+        mediumRisk = 20;
+        highRisk = 10;
+    } else if (prob >= 50) {
+        // Marginal approval: Balanced medium risk
+        lowRisk = 40;
+        mediumRisk = 40;
+        highRisk = 20;
+    } else if (prob >= 30) {
+        // Marginal rejection: More medium-high risk
+        lowRisk = 20;
+        mediumRisk = 40;
+        highRisk = 40;
+    } else {
+        // Strong rejection: Mostly high risk
+        lowRisk = 10;
+        mediumRisk = 20;
+        highRisk = 70;
+    }
+    
+    // Adjust based on exact probability
+    const adjustment = (prob - 50) / 50; // -1 to 1 range
+    lowRisk += adjustment * 30;
+    highRisk -= adjustment * 30;
+    mediumRisk = 100 - lowRisk - highRisk;
+    
+    // Ensure all values are between 0 and 100
+    lowRisk = Math.max(0, Math.min(100, lowRisk));
+    mediumRisk = Math.max(0, Math.min(100, mediumRisk));
+    highRisk = Math.max(0, Math.min(100, highRisk));
+    
+    // Normalize to 100%
+    const total = lowRisk + mediumRisk + highRisk;
+    lowRisk = (lowRisk / total) * 100;
+    mediumRisk = (mediumRisk / total) * 100;
+    highRisk = (highRisk / total) * 100;
+    
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Low Risk', 'Medium Risk', 'High Risk'],
+            datasets: [{
+                data: [lowRisk, mediumRisk, highRisk],
+                backgroundColor: [
+                    'rgba(76, 201, 240, 0.8)',  // Success for low risk
+                    'rgba(248, 150, 30, 0.8)',  // Warning for medium risk
+                    'rgba(247, 37, 133, 0.8)'   // Danger for high risk
+                ],
+                borderColor: [
+                    'rgb(76, 201, 240)',
+                    'rgb(248, 150, 30)',
+                    'rgb(247, 37, 133)'
+                ],
+                borderWidth: 2,
+                hoverOffset: 15
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 20,
+                        font: {
+                            size: 12
+                        },
+                        usePointStyle: true,
+                        pointStyle: 'circle'
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            const value = context.parsed;
+                            label += value.toFixed(1) + '%';
+                            
+                            // Add explanation based on risk level
+                            if (context.dataIndex === 0) {
+                                label += ' (Supports approval)';
+                            } else if (context.dataIndex === 2) {
+                                label += ' (Supports rejection)';
+                            }
+                            
+                            return label;
+                        }
+                    }
+                }
+            }
+        }
+    });
+    
+    // Animate progress bars
+    animateProgressBars();
+});
+</script>
+{% endblock %}

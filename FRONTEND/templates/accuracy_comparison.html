@@ -1,0 +1,783 @@
+<!-- templates/accuracy_comparison.html -->
+{% extends "base.html" %}
+
+{% block title %}Model Accuracy Comparison - FedLoan AI{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 3rem;">
+    <h1 style="color: var(--primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;">
+        <i class="fas fa-chart-bar"></i> Model Accuracy Comparison
+    </h1>
+    <p style="color: var(--gray); font-size: 1.1rem;">
+        Performance analysis of federated learning models across different clients and ensemble methods
+    </p>
+</div>
+
+<!-- Performance Summary -->
+<div class="card fade-in" style="border-left: 8px solid var(--primary);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2rem; margin-bottom: 1.5rem;">
+        <div>
+            <h2 style="color: var(--primary); margin-bottom: 0.5rem;">
+                <i class="fas fa-trophy"></i> Performance Summary
+            </h2>
+            <p style="color: var(--gray);">
+                Analysis of 5 federated learning models trained on loan prediction data
+            </p>
+        </div>
+        
+        <div style="text-align: center; padding: 1rem 2rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%); border-radius: 10px;">
+            <div style="font-size: 1.5rem; font-weight: 700; color: var(--primary); margin-bottom: 0.25rem;">
+                {{ "%.2f"|format(performance_summary.best_accuracy * 100) }}%
+            </div>
+            <div style="color: var(--gray); font-size: 0.9rem;">Best Model Accuracy</div>
+        </div>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
+        <div style="padding: 1rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.05) 0%, rgba(114, 9, 183, 0.05) 100%); border-radius: 8px;">
+            <div style="font-size: 1.25rem; font-weight: 700; color: var(--primary);">{{ performance_summary.best_model }}</div>
+            <div style="color: var(--gray); font-size: 0.9rem; margin-top: 0.25rem;">Best Performing Model</div>
+        </div>
+        
+        <div style="padding: 1rem; background: linear-gradient(135deg, rgba(76, 201, 240, 0.05) 0%, rgba(255, 255, 255, 0.05) 100%); border-radius: 8px;">
+            <div style="font-size: 1.25rem; font-weight: 700; color: var(--success);">{{ "%.2f"|format(performance_summary.avg_client_accuracy * 100) }}%</div>
+            <div style="color: var(--gray); font-size: 0.9rem; margin-top: 0.25rem;">Avg Client Model Accuracy</div>
+        </div>
+        
+        <div style="padding: 1rem; background: linear-gradient(135deg, rgba(248, 150, 30, 0.05) 0%, rgba(255, 255, 255, 0.05) 100%); border-radius: 8px;">
+            <div style="font-size: 1.25rem; font-weight: 700; color: var(--warning);">{{ "%.2f"|format(performance_summary.avg_ensemble_accuracy * 100) }}%</div>
+            <div style="color: var(--gray); font-size: 0.9rem; margin-top: 0.25rem;">Avg Ensemble Model Accuracy</div>
+        </div>
+        
+        <div style="padding: 1rem; background: linear-gradient(135deg, {% if performance_summary.improvement > 0 %}rgba(76, 201, 240, 0.05){% else %}rgba(247, 37, 133, 0.05){% endif %} 0%, rgba(255, 255, 255, 0.05) 100%); border-radius: 8px;">
+            <div style="font-size: 1.25rem; font-weight: 700; color: {% if performance_summary.improvement > 0 %}var(--success){% else %}var(--danger){% endif %};">
+                {{ "%+.2f"|format(performance_summary.improvement) }}%
+            </div>
+            <div style="color: var(--gray); font-size: 0.9rem; margin-top: 0.25rem;">Ensemble vs Client Improvement</div>
+        </div>
+    </div>
+</div>
+
+<!-- Accuracy Comparison Chart -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <h3 class="card-title">
+            <i class="fas fa-chart-line"></i> Model Accuracy Comparison
+        </h3>
+        <div style="display: flex; gap: 0.5rem;">
+            <button id="toggleChart" class="btn btn-sm btn-secondary">
+                <i class="fas fa-exchange-alt"></i> Toggle View
+            </button>
+        </div>
+    </div>
+    
+    <div class="chart-container">
+        <canvas id="accuracyChart"></canvas>
+    </div>
+</div>
+
+<!-- Detailed Model Performance -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-table"></i> Detailed Model Performance
+    </h3>
+    
+    <div style="overflow-x: auto; margin-top: 1.5rem;">
+        <table class="table" style="min-width: 800px;">
+            <thead>
+                <tr>
+                    <th>Model</th>
+                    <th>Accuracy</th>
+                    <th>AUC-ROC</th>
+                    <th>Precision (Class 0)</th>
+                    <th>Precision (Class 1)</th>
+                    <th>Recall (Class 0)</th>
+                    <th>Recall (Class 1)</th>
+                    <th>F1-Score (Class 0)</th>
+                    <th>F1-Score (Class 1)</th>
+                    <th>Weighted Avg</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in range(model_accuracies.models|length) %}
+                <tr class="fade-in" style="background: {% if model_accuracies.type[i] == 'client' %}rgba(67, 97, 238, 0.05){% else %}rgba(76, 201, 240, 0.05){% endif %};">
+                    <td style="font-weight: 600; color: var(--primary);">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            {% if model_accuracies.type[i] == 'client' %}
+                            <i class="fas fa-laptop" style="color: var(--primary);"></i>
+                            {% else %}
+                            <i class="fas fa-network-wired" style="color: var(--success);"></i>
+                            {% endif %}
+                            {{ model_accuracies.models[i] }}
+                        </div>
+                        <div style="font-size: 0.8rem; color: var(--gray); font-weight: normal; margin-top: 2px;">
+                            {{ model_descriptions[model_accuracies.models[i]] }}
+                        </div>
+                    </td>
+                    <td>
+                        <div style="font-weight: 700; color: {% if model_accuracies.accuracy[i] >= 0.9 %}var(--success){% elif model_accuracies.accuracy[i] >= 0.85 %}var(--warning){% else %}var(--danger){% endif %};">
+                            {{ "%.2f"|format(model_accuracies.accuracy[i] * 100) }}%
+                        </div>
+                        <div class="progress-bar" style="margin-top: 5px; height: 6px;">
+                            <div class="progress-fill" style="width: {{ model_accuracies.accuracy[i] * 100 }}%; 
+                                background: {% if model_accuracies.accuracy[i] >= 0.9 %}var(--success){% elif model_accuracies.accuracy[i] >= 0.85 %}var(--warning){% else %}var(--danger){% endif %};">
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        {% if model_accuracies.auc_roc[i] is not none %}
+                        <div style="font-weight: 600; color: var(--dark);">
+                            {{ "%.4f"|format(model_accuracies.auc_roc[i]) }}
+                        </div>
+                        <div class="progress-bar" style="margin-top: 5px; height: 6px;">
+                            <div class="progress-fill" style="width: {{ model_accuracies.auc_roc[i] * 100 }}%; 
+                                background: var(--info);">
+                            </div>
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if model_accuracies.precision_0[i] is not none %}
+                        <div style="font-weight: 600; color: var(--success);">
+                            {{ "%.2f"|format(model_accuracies.precision_0[i]) }}
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if model_accuracies.precision_1[i] is not none %}
+                        <div style="font-weight: 600; color: var(--warning);">
+                            {{ "%.2f"|format(model_accuracies.precision_1[i]) }}
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if model_accuracies.recall_0[i] is not none %}
+                        <div style="font-weight: 600; color: var(--success);">
+                            {{ "%.2f"|format(model_accuracies.recall_0[i]) }}
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if model_accuracies.recall_1[i] is not none %}
+                        <div style="font-weight: 600; color: var(--warning);">
+                            {{ "%.2f"|format(model_accuracies.recall_1[i]) }}
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if model_accuracies.f1_0[i] is not none %}
+                        <div style="font-weight: 600; color: var(--success);">
+                            {{ "%.2f"|format(model_accuracies.f1_0[i]) }}
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if model_accuracies.f1_1[i] is not none %}
+                        <div style="font-weight: 600; color: var(--warning);">
+                            {{ "%.2f"|format(model_accuracies.f1_1[i]) }}
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if model_accuracies.weighted_avg[i] is not none %}
+                        <div style="font-weight: 700; color: var(--primary);">
+                            {{ "%.2f"|format(model_accuracies.weighted_avg[i]) }}
+                        </div>
+                        {% else %}
+                        <span style="color: var(--gray); font-style: italic;">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Class Performance Comparison -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-balance-scale"></i> Class Performance Analysis
+    </h3>
+    
+    <div class="chart-container" style="height: 400px;">
+        <canvas id="classComparisonChart"></canvas>
+    </div>
+    
+    <div style="margin-top: 1.5rem; padding: 1.5rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.05) 0%, rgba(114, 9, 183, 0.05) 100%); border-radius: 10px;">
+        <h4 style="color: var(--primary); margin-bottom: 1rem;">
+            <i class="fas fa-lightbulb"></i> Insights
+        </h4>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div>
+                <h5 style="color: var(--success); margin-bottom: 0.5rem;">Class 0 (Non-Default)</h5>
+                <ul style="color: var(--gray); font-size: 0.9rem; padding-left: 1.2rem;">
+                    <li>Excellent precision and recall (>0.90)</li>
+                    <li>Models are highly accurate at identifying safe loans</li>
+                    <li>F1-scores show strong balanced performance</li>
+                </ul>
+            </div>
+            <div>
+                <h5 style="color: var(--warning); margin-bottom: 0.5rem;">Class 1 (Default)</h5>
+                <ul style="color: var(--gray); font-size: 0.9rem; padding-left: 1.2rem;">
+                    <li>Good precision but lower recall (0.63-0.64)</li>
+                    <li>Models are conservative in predicting defaults</li>
+                    <li>Focus on minimizing false positives</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Model Architecture Comparison -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-sitemap"></i> Model Architecture Comparison
+    </h3>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
+        <!-- Client Models -->
+        <div style="padding: 1.5rem; border-radius: 10px; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%);">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 50px; height: 50px; border-radius: 10px; background: var(--primary); 
+                    display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem;">
+                    <i class="fas fa-laptop"></i>
+                </div>
+                <div>
+                    <h4 style="color: var(--primary); margin-bottom: 0.25rem;">Client Models (MLP)</h4>
+                    <div style="color: var(--gray); font-size: 0.9rem;">Individual Neural Networks</div>
+                </div>
+            </div>
+            <ul style="color: var(--gray); font-size: 0.9rem; padding-left: 1.2rem;">
+                <li><strong>Architecture:</strong> Multi-Layer Perceptron (100 neurons)</li>
+                <li><strong>Training:</strong> Local data only (privacy-preserving)</li>
+                <li><strong>Avg Accuracy:</strong> {{ "%.2f"|format(performance_summary.avg_client_accuracy * 100) }}%</li>
+                <li><strong>Role:</strong> Feature extraction for federated learning</li>
+            </ul>
+        </div>
+        
+        <!-- Ensemble Models -->
+        <div style="padding: 1.5rem; border-radius: 10px; background: linear-gradient(135deg, rgba(76, 201, 240, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%);">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 50px; height: 50px; border-radius: 10px; background: var(--success); 
+                    display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem;">
+                    <i class="fas fa-network-wired"></i>
+                </div>
+                <div>
+                    <h4 style="color: var(--success); margin-bottom: 0.25rem;">Ensemble Models</h4>
+                    <div style="color: var(--gray); font-size: 0.9rem;">Global Aggregation</div>
+                </div>
+            </div>
+            <ul style="color: var(--gray); font-size: 0.9rem; padding-left: 1.2rem;">
+                <li><strong>XGBoost:</strong> Gradient boosting with 500 trees</li>
+                <li><strong>CatBoost:</strong> Gradient boosting with categorical support</li>
+                <li><strong>Avg Accuracy:</strong> {{ "%.2f"|format(performance_summary.avg_ensemble_accuracy * 100) }}%</li>
+                <li><strong>Role:</strong> Final prediction using federated features</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div style="display: flex; justify-content: center; gap: 1.5rem; margin-top: 3rem; padding-top: 3rem; border-top: 2px solid var(--light-gray); flex-wrap: wrap;">
+    <a href="{{ url_for('predict') }}" class="btn btn-primary" style="padding: 1rem 2.5rem;">
+        <i class="fas fa-calculator"></i> Make Prediction
+    </a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary" style="padding: 1rem 2.5rem;">
+        <i class="fas fa-home"></i> Dashboard
+    </a>
+    <a href="{{ url_for('history') }}" class="btn btn-secondary" style="padding: 1rem 2.5rem;">
+        <i class="fas fa-history"></i> View History
+    </a>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize variables
+    let chartType = 'bar'; // Default chart type
+    
+    // Accuracy Comparison Chart
+    const accuracyCtx = document.getElementById('accuracyChart').getContext('2d');
+    let accuracyChart;
+    
+    function createAccuracyChart(type = 'bar') {
+        const models = {{ model_accuracies.models|tojson }};
+        const accuracies = {{ model_accuracies.accuracy|tojson }};
+        const types = {{ model_accuracies.type|tojson }};
+        
+        // Create gradient backgrounds
+        const clientGradient = accuracyCtx.createLinearGradient(0, 0, 0, 400);
+        clientGradient.addColorStop(0, 'rgba(67, 97, 238, 0.7)');
+        clientGradient.addColorStop(1, 'rgba(67, 97, 238, 0.3)');
+        
+        const ensembleGradient = accuracyCtx.createLinearGradient(0, 0, 0, 400);
+        ensembleGradient.addColorStop(0, 'rgba(76, 201, 240, 0.7)');
+        ensembleGradient.addColorStop(1, 'rgba(76, 201, 240, 0.3)');
+        
+        const backgroundColors = models.map((_, index) => 
+            types[index] === 'client' ? clientGradient : ensembleGradient
+        );
+        
+        const borderColors = models.map((_, index) => 
+            types[index] === 'client' ? 'rgb(67, 97, 238)' : 'rgb(76, 201, 240)'
+        );
+        
+        if (accuracyChart) {
+            accuracyChart.destroy();
+        }
+        
+        accuracyChart = new Chart(accuracyCtx, {
+            type: type,
+            data: {
+                labels: models,
+                datasets: [{
+                    label: 'Accuracy (%)',
+                    data: accuracies.map(acc => acc * 100),
+                    backgroundColor: backgroundColors,
+                    borderColor: borderColors,
+                    borderWidth: 2,
+                    hoverBackgroundColor: models.map((_, index) => 
+                        types[index] === 'client' ? 'rgb(67, 97, 238)' : 'rgb(76, 201, 240)'
+                    ),
+                    hoverBorderWidth: 3,
+                    borderRadius: type === 'bar' ? 8 : 0,
+                    fill: type === 'line' ? true : false,
+                    tension: type === 'line' ? 0.4 : 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        title: {
+                            display: true,
+                            text: 'Accuracy (%)',
+                            font: {
+                                size: 14,
+                                weight: 'bold'
+                            }
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Models',
+                            font: {
+                                size: 14,
+                                weight: 'bold'
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const modelIndex = context.dataIndex;
+                                const type = types[modelIndex];
+                                const description = {
+                                    'client': 'Individual Client Model',
+                                    'ensemble': 'Global Ensemble Model'
+                                }[type];
+                                
+                                return [
+                                    `Accuracy: ${context.parsed.y.toFixed(2)}%`,
+                                    `Type: ${description}`
+                                ];
+                            },
+                            afterLabel: function(context) {
+                                const modelIndex = context.dataIndex;
+                                const model = models[modelIndex];
+                                const descriptions = {{ model_descriptions|tojson }};
+                                return descriptions[model];
+                            }
+                        },
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        titleFont: {
+                            size: 14
+                        },
+                        bodyFont: {
+                            size: 12
+                        },
+                        padding: 12
+                    }
+                },
+                interaction: {
+                    intersect: false,
+                    mode: 'index'
+                },
+                animation: {
+                    duration: 1000,
+                    easing: 'easeOutQuart'
+                }
+            }
+        });
+    }
+    
+    // Class Comparison Chart
+    const classCtx = document.getElementById('classComparisonChart').getContext('2d');
+    
+    // Only show for ensemble models (XGBoost and CatBoost)
+    const ensembleModels = ['Global XGBoost', 'Global CatBoost'];
+    const precision0 = {{ model_accuracies.precision_0|tojson }};
+    const precision1 = {{ model_accuracies.precision_1|tojson }};
+    const recall0 = {{ model_accuracies.recall_0|tojson }};
+    const recall1 = {{ model_accuracies.recall_1|tojson }};
+    const f1_0 = {{ model_accuracies.f1_0|tojson }};
+    const f1_1 = {{ model_accuracies.f1_1|tojson }};
+    
+    // Filter only ensemble models data
+    const ensembleIndices = ensembleModels.map(model => {{ model_accuracies.models|tojson }}.indexOf(model));
+    const ensemblePrecision0 = ensembleIndices.map(i => precision0[i]).filter(v => v !== null);
+    const ensemblePrecision1 = ensembleIndices.map(i => precision1[i]).filter(v => v !== null);
+    const ensembleRecall0 = ensembleIndices.map(i => recall0[i]).filter(v => v !== null);
+    const ensembleRecall1 = ensembleIndices.map(i => recall1[i]).filter(v => v !== null);
+    const ensembleF1_0 = ensembleIndices.map(i => f1_0[i]).filter(v => v !== null);
+    const ensembleF1_1 = ensembleIndices.map(i => f1_1[i]).filter(v => v !== null);
+    
+    new Chart(classCtx, {
+        type: 'radar',
+        data: {
+            labels: ['Precision (Class 0)', 'Precision (Class 1)', 'Recall (Class 0)', 'Recall (Class 1)', 'F1-Score (Class 0)', 'F1-Score (Class 1)'],
+            datasets: [
+                {
+                    label: 'Global XGBoost',
+                    data: [
+                        ensemblePrecision0[0] * 100,
+                        ensemblePrecision1[0] * 100,
+                        ensembleRecall0[0] * 100,
+                        ensembleRecall1[0] * 100,
+                        ensembleF1_0[0] * 100,
+                        ensembleF1_1[0] * 100
+                    ],
+                    backgroundColor: 'rgba(67, 97, 238, 0.2)',
+                    borderColor: 'rgb(67, 97, 238)',
+                    pointBackgroundColor: 'rgb(67, 97, 238)',
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: 'rgb(67, 97, 238)',
+                    borderWidth: 2,
+                    pointRadius: 4
+                },
+                {
+                    label: 'Global CatBoost',
+                    data: [
+                        ensemblePrecision0[1] * 100,
+                        ensemblePrecision1[1] * 100,
+                        ensembleRecall0[1] * 100,
+                        ensembleRecall1[1] * 100,
+                        ensembleF1_0[1] * 100,
+                        ensembleF1_1[1] * 100
+                    ],
+                    backgroundColor: 'rgba(76, 201, 240, 0.2)',
+                    borderColor: 'rgb(76, 201, 240)',
+                    pointBackgroundColor: 'rgb(76, 201, 240)',
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: 'rgb(76, 201, 240)',
+                    borderWidth: 2,
+                    pointRadius: 4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                r: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    },
+                    pointLabels: {
+                        font: {
+                            size: 11
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    labels: {
+                        font: {
+                            size: 12
+                        },
+                        padding: 20
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.dataset.label}: ${context.parsed.r.toFixed(1)}%`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+    
+    // Initialize accuracy chart
+    createAccuracyChart(chartType);
+    
+    // Toggle chart button
+    document.getElementById('toggleChart').addEventListener('click', function() {
+        chartType = chartType === 'bar' ? 'line' : 'bar';
+        createAccuracyChart(chartType);
+        this.innerHTML = chartType === 'bar' 
+            ? '<i class="fas fa-exchange-alt"></i> Switch to Line Chart'
+            : '<i class="fas fa-exchange-alt"></i> Switch to Bar Chart';
+    });
+    
+    // Animate progress bars
+    animateProgressBars();
+    
+    // Add hover effects to table rows
+    document.querySelectorAll('tbody tr').forEach(row => {
+        row.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateX(5px)';
+            this.style.transition = 'transform 0.2s ease';
+        });
+        
+        row.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateX(0)';
+        });
+    });
+    
+    // Add model type filter buttons
+    const filterButtons = `
+        <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+            <button class="btn btn-sm btn-primary model-filter" data-type="all">
+                <i class="fas fa-layer-group"></i> All Models
+            </button>
+            <button class="btn btn-sm btn-secondary model-filter" data-type="client">
+                <i class="fas fa-laptop"></i> Client Models
+            </button>
+            <button class="btn btn-sm btn-secondary model-filter" data-type="ensemble">
+                <i class="fas fa-network-wired"></i> Ensemble Models
+            </button>
+        </div>
+    `;
+    
+    document.querySelector('.card-title').insertAdjacentHTML('afterend', filterButtons);
+    
+    // Model filter functionality
+    document.querySelectorAll('.model-filter').forEach(button => {
+        button.addEventListener('click', function() {
+            const type = this.getAttribute('data-type');
+            
+            // Update button states
+            document.querySelectorAll('.model-filter').forEach(btn => {
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            });
+            this.classList.remove('btn-secondary');
+            this.classList.add('btn-primary');
+            
+            // Filter table rows
+            document.querySelectorAll('tbody tr').forEach(row => {
+                const rowType = row.style.background.includes('67, 97, 238') ? 'client' : 'ensemble';
+                if (type === 'all' || rowType === type) {
+                    row.style.display = 'table-row';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    });
+});
+</script>
+
+<style>
+/* Enhanced chart container */
+.chart-container {
+    position: relative;
+    height: 400px;
+    width: 100%;
+    background: white;
+    border-radius: 10px;
+    padding: 1rem;
+}
+
+/* Enhanced progress bars */
+.progress-bar {
+    height: 8px;
+    background: var(--light-gray);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Table enhancements */
+.table th {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+    color: white;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.table td {
+    padding: 1rem;
+    border-bottom: 1px solid var(--light-gray);
+    transition: all 0.2s ease;
+}
+
+/* Model type indicators */
+.model-type-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.model-type-client {
+    background: rgba(67, 97, 238, 0.1);
+    color: var(--primary);
+    border: 1px solid rgba(67, 97, 238, 0.2);
+}
+
+.model-type-ensemble {
+    background: rgba(76, 201, 240, 0.1);
+    color: var(--success);
+    border: 1px solid rgba(76, 201, 240, 0.2);
+}
+
+/* Performance badges */
+.performance-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.badge-excellent {
+    background: rgba(76, 201, 240, 0.2);
+    color: var(--success);
+}
+
+.badge-good {
+    background: rgba(248, 150, 30, 0.2);
+    color: var(--warning);
+}
+
+.badge-fair {
+    background: rgba(247, 37, 133, 0.2);
+    color: var(--danger);
+}
+
+/* Card hover effects */
+.card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.12);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .chart-container {
+        height: 300px;
+    }
+    
+    .table {
+        font-size: 0.85rem;
+    }
+    
+    .table th,
+    .table td {
+        padding: 0.75rem 0.5rem;
+    }
+}
+
+/* Animation for chart loading */
+@keyframes chartLoad {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in {
+    animation: chartLoad 0.6s ease;
+}
+
+/* Custom scrollbar for table */
+.table-container {
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary) var(--light-gray);
+}
+
+.table-container::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.table-container::-webkit-scrollbar-track {
+    background: var(--light-gray);
+    border-radius: 4px;
+}
+
+.table-container::-webkit-scrollbar-thumb {
+    background: var(--primary);
+    border-radius: 4px;
+}
+
+.table-container::-webkit-scrollbar-thumb:hover {
+    background: var(--primary-dark);
+}
+</style>
+{% endblock %}

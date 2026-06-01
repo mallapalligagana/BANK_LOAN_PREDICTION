@@ -1,0 +1,327 @@
+<!-- templates/history.html -->
+{% extends "base.html" %}
+
+{% block title %}Prediction History - FedLoan AI{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem; color: var(--primary); display: flex; align-items: center; gap: 10px;">
+    <i class="fas fa-history"></i> Prediction History
+    <span style="font-size: 1rem; color: var(--gray); margin-left: auto;">
+        Total: {{ pagination.total }}
+    </span>
+</h1>
+<style>
+    .table-container {
+        max-height: 600px;  /* Shows ~10 rows (adjust if your row height differs) */
+        overflow-y: auto;
+        border: 1px solid var(--light-gray);
+        border-radius: 8px;
+    }
+
+    .table-container table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .table-container thead th {
+        position: sticky;
+        top: 0;
+        background: var(--background);  /* Or var(--card-bg) depending on your theme */
+        z-index: 10;
+        border-bottom: 2px solid var(--light-gray);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);  /* Optional subtle shadow when scrolling */
+    }
+</style>
+<div class="card fade-in">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
+        <div>
+            <h2 style="color: var(--primary); margin-bottom: 0.5rem;">All Predictions</h2>
+            <p style="color: var(--gray);">Track and analyze your past loan predictions</p>
+        </div>
+        
+        <div style="display: flex; gap: 1rem;">
+            <a href="{{ url_for('predict') }}" class="btn btn-primary">
+                <i class="fas fa-calculator"></i> New Prediction
+            </a>
+        </div>
+    </div>
+    
+    {% if predictions %}
+    <!-- Filters -->
+    <div style="display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 200px;">
+            <input type="text" class="form-control" placeholder="Search predictions..." id="searchInput">
+        </div>
+        <select class="form-control" style="width: 150px;" id="statusFilter">
+            <option value="">All Status</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+        </select>
+    </div>
+    
+    <!-- Predictions Table -->
+    <div class="table-container">
+        <table class="table" id="predictionsTable">
+            <thead>
+                <tr>
+                    <th>Date & Time</th>
+                    <th>Applicant</th>
+                    <th>Loan Amount</th>
+                    <th>Credit Score</th>
+                    <th>Probability</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pred in predictions %}
+                <tr class="fade-in prediction-row" data-status="{{ pred.status }}">
+                    <td>
+                        <div style="font-weight: 500;">{{ pred.timestamp.strftime('%Y-%m-%d') }}</div>
+                        <div style="font-size: 0.85rem; color: var(--gray);">{{ pred.timestamp.strftime('%H:%M') }}</div>
+                    </td>
+                    <td>
+                        <div style="font-weight: 500;">{{ pred.person_age }} yrs</div>
+                        <div style="font-size: 0.85rem; color: var(--gray);">{{ pred.person_education }}</div>
+                    </td>
+                    <td style="font-weight: 600; color: var(--primary);">
+                        ${{ "{:,.0f}".format(pred.loan_amnt) }}
+                    </td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span>{{ pred.credit_score }}</span>
+                            {% if pred.credit_score >= 700 %}
+                            <i class="fas fa-arrow-up" style="color: var(--success);"></i>
+                            {% elif pred.credit_score >= 600 %}
+                            <i class="fas fa-minus" style="color: var(--warning);"></i>
+                            {% else %}
+                            <i class="fas fa-arrow-down" style="color: var(--danger);"></i>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="min-width: 50px; font-weight: 600;">{{ "{:.1f}".format(pred.final_probability * 100) }}%</span>
+                            <div class="progress-bar" style="flex: 1; max-width: 100px;">
+                                <div class="progress-fill" style="width: {{ pred.final_probability * 100 }}%; 
+                                    background: {% if pred.status == 'Approved' %}var(--success){% else %}var(--danger){% endif %};">
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="prediction-badge badge-{{ 'approved' if pred.status == 'Approved' else 'rejected' }}">
+                            {{ pred.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <a href="{{ url_for('view_prediction', prediction_id=pred.id) }}" 
+                               class="btn btn-sm btn-primary"
+                               style="padding: 0.25rem 0.75rem;"
+                               title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Pagination -->
+    {% if pagination.pages > 1 %}
+    <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2rem; padding-top: 2rem; border-top: 2px solid var(--light-gray);">
+        {% if pagination.has_prev %}
+        <a href="{{ url_for('history', page=pagination.prev_num) }}" class="btn btn-sm btn-secondary">
+            <i class="fas fa-chevron-left"></i> Previous
+        </a>
+        {% endif %}
+        
+        <span style="color: var(--gray);">
+            Page {{ pagination.page }} of {{ pagination.pages }}
+        </span>
+        
+        {% if pagination.has_next %}
+        <a href="{{ url_for('history', page=pagination.next_num) }}" class="btn btn-sm btn-secondary">
+            Next <i class="fas fa-chevron-right"></i>
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+    
+    {% else %}
+    <div style="text-align: center; padding: 4rem; color: var(--gray);">
+        <i class="fas fa-inbox" style="font-size: 4rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+        <h3 style="margin-bottom: 1rem; color: var(--gray);">No Predictions Found</h3>
+        <p style="margin-bottom: 2rem; max-width: 400px; margin-left: auto; margin-right: auto;">
+            You haven't made any loan predictions yet. Start by making your first prediction!
+        </p>
+        <a href="{{ url_for('predict') }}" class="btn btn-primary">
+            <i class="fas fa-calculator"></i> Make First Prediction
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Statistics Card -->
+{% if predictions %}
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-chart-pie"></i> History Statistics
+    </h3>
+    
+    {% set approved_count = predictions|selectattr('status', 'equalto', 'Approved')|list|length %}
+    {% set rejected_count = predictions|selectattr('status', 'equalto', 'Rejected')|list|length %}
+    {% set total_amount = predictions|map(attribute='loan_amnt')|sum %}
+    {% set avg_probability = predictions|map(attribute='final_probability')|sum / predictions|length if predictions else 0 %}
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
+        <div style="text-align: center; padding: 1.5rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%); border-radius: 10px;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">{{ predictions|length }}</div>
+            <div style="color: var(--gray); font-weight: 500;">Total Predictions</div>
+        </div>
+        
+        <div style="text-align: center; padding: 1.5rem; background: linear-gradient(135deg, rgba(76, 201, 240, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%); border-radius: 10px;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--success);">{{ approved_count }}</div>
+            <div style="color: var(--gray); font-weight: 500;">Approved</div>
+        </div>
+        
+        <div style="text-align: center; padding: 1.5rem; background: linear-gradient(135deg, rgba(247, 37, 133, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%); border-radius: 10px;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--danger);">{{ rejected_count }}</div>
+            <div style="color: var(--gray); font-weight: 500;">Rejected</div>
+        </div>
+        
+        <div style="text-align: center; padding: 1.5rem; background: linear-gradient(135deg, rgba(248, 150, 30, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%); border-radius: 10px;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--warning);">
+                ${{ "{:,.0f}".format(total_amount) }}
+            </div>
+            <div style="color: var(--gray); font-weight: 500;">Total Loan Amount</div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart Visualization -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-chart-line"></i> Prediction Trend
+    </h3>
+    <div class="chart-container">
+        <canvas id="historyChart"></canvas>
+    </div>
+</div>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Table filtering
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const tableRows = document.querySelectorAll('.prediction-row');
+    
+    function filterTable() {
+        const searchTerm = searchInput.value.toLowerCase();
+        const statusValue = statusFilter.value;
+        
+        tableRows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            const status = row.getAttribute('data-status');
+            
+            const matchesSearch = text.includes(searchTerm);
+            const matchesStatus = !statusValue || status === statusValue;
+            
+            row.style.display = (matchesSearch && matchesStatus) ? '' : 'none';
+        });
+    }
+    
+    searchInput.addEventListener('input', filterTable);
+    statusFilter.addEventListener('change', filterTable);
+    
+    // Animate progress bars
+    animateProgressBars();
+    
+    // History chart
+    {% if predictions %}
+    const ctx = document.getElementById('historyChart').getContext('2d');
+    
+    // Get last 10 predictions
+    const recentProbs = {{ predictions|map(attribute='final_probability')|list|tojson }};
+    const recentStatuses = {{ predictions|map(attribute='status')|list|tojson }};
+    
+    // Take last 10 or all if less than 10
+    const displayCount = Math.min(10, recentProbs.length);
+    const displayProbs = recentProbs.slice(-displayCount).map(p => p * 100);
+    const displayStatuses = recentStatuses.slice(-displayCount);
+    const labels = Array.from({length: displayCount}, (_, i) => `#${recentProbs.length - displayCount + i + 1}`);
+    
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Approval Probability',
+                data: displayProbs,
+                borderColor: 'rgb(67, 97, 238)',
+                backgroundColor: 'rgba(67, 97, 238, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: function(context) {
+                    const index = context.dataIndex;
+                    return displayStatuses[index] === 'Approved' ? '#4cc9f0' : '#f72585';
+                },
+                pointBorderColor: 'white',
+                pointBorderWidth: 2,
+                pointRadius: 6,
+                pointHoverRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    min: 0,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'Probability (%)'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Recent Predictions'
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const index = context.dataIndex;
+                            const status = displayStatuses[index];
+                            return [
+                                `Probability: ${context.parsed.y.toFixed(1)}%`,
+                                `Status: ${status}`
+                            ];
+                        }
+                    }
+                }
+            }
+        }
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}

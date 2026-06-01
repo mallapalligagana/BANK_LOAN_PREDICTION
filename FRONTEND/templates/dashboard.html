@@ -1,0 +1,232 @@
+<!-- templates/dashboard.html -->
+{% extends "base.html" %}
+
+{% block title %}Dashboard - FedLoan AI{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem; color: var(--primary); display: flex; align-items: center; gap: 10px;">
+    <i class="fas fa-tachometer-alt"></i> Dashboard
+    <span style="font-size: 0.9rem; color: var(--gray); margin-left: auto;">
+        Welcome back, {{ username }}!
+    </span>
+</h1>
+
+<!-- Stats Grid -->
+<div class="stats-grid fade-in">
+    <div class="stat-card">
+        <div class="stat-icon primary">
+            <i class="fas fa-chart-bar"></i>
+        </div>
+        <div class="stat-content">
+            <h3>Total Predictions</h3>
+            <div class="stat-value">{{ total_predictions }}</div>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon success">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-content">
+            <h3>Approved</h3>
+            <div class="stat-value">{{ approved_predictions }}</div>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon danger">
+            <i class="fas fa-times-circle"></i>
+        </div>
+        <div class="stat-content">
+            <h3>Rejected</h3>
+            <div class="stat-value">{{ rejected_predictions }}</div>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon warning">
+            <i class="fas fa-percentage"></i>
+        </div>
+        <div class="stat-content">
+            <h3>Approval Rate</h3>
+            <div class="stat-value">
+                {% if total_predictions > 0 %}
+                {{ ((approved_predictions / total_predictions) * 100)|round(1) }}%
+                {% else %}
+                0%
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions & Chart -->
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; margin-bottom: 2rem;">
+    <!-- Quick Actions -->
+    <div class="card fade-in">
+        <h3 class="card-title">
+            <i class="fas fa-bolt"></i> Quick Actions
+        </h3>
+        <div style="display: flex; flex-direction: column; gap: 1rem; margin-top: 1.5rem;">
+            <a href="{{ url_for('predict') }}" class="btn btn-primary" style="justify-content: flex-start;">
+                <i class="fas fa-calculator"></i> New Prediction
+            </a>
+            <a href="{{ url_for('history') }}" class="btn btn-secondary" style="justify-content: flex-start;">
+                <i class="fas fa-history"></i> View History
+            </a>
+            <a href="{{ url_for('logout') }}" class="btn btn-secondary" style="justify-content: flex-start;">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </a>
+        </div>
+        
+        <div style="margin-top: 2rem; padding-top: 2rem; border-top: 2px solid var(--light-gray);">
+            <h4 style="margin-bottom: 1rem; color: var(--primary);">
+                <i class="fas fa-info-circle"></i> Model Status
+            </h4>
+            <div class="model-status" style="margin-top: 0.5rem;">
+                <span class="status-indicator {% if models_loaded %}status-active{% else %}status-demo{% endif %}"></span>
+                <span>{% if models_loaded %}Models Active{% else %}Demo Mode{% endif %}</span>
+            </div>
+            {% if not models_loaded %}
+            <p style="color: var(--gray); font-size: 0.9rem; margin-top: 0.5rem;">
+                <i class="fas fa-exclamation-triangle"></i> Running with simulated predictions
+            </p>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Approval Chart -->
+    <div class="card fade-in">
+        <h3 class="card-title">
+            <i class="fas fa-chart-pie"></i> Approval Distribution
+        </h3>
+        <div class="chart-container">
+            <canvas id="approvalChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Predictions -->
+<div class="card fade-in">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <h3 class="card-title">
+            <i class="fas fa-clock"></i> Recent Predictions
+        </h3>
+        <a href="{{ url_for('history') }}" class="btn btn-sm btn-secondary">
+            <i class="fas fa-eye"></i> View All
+        </a>
+    </div>
+    
+    {% if predictions %}
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Date & Time</th>
+                    <th>Loan Amount</th>
+                    <th>Credit Score</th>
+                    <th>Probability</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pred in predictions %}
+                <tr class="fade-in">
+                    <td>
+                        <div style="font-weight: 500;">{{ pred.timestamp.strftime('%Y-%m-%d') }}</div>
+                        <div style="font-size: 0.85rem; color: var(--gray);">{{ pred.timestamp.strftime('%H:%M') }}</div>
+                    </td>
+                    <td style="font-weight: 600;">${{ "{:,.0f}".format(pred.loan_amnt) }}</td>
+                    <td>{{ pred.credit_score }}</td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="min-width: 50px;">{{ "{:.1f}".format(pred.final_probability * 100) }}%</span>
+                            <div class="progress-bar" style="flex: 1;">
+                                <div class="progress-fill" style="width: {{ pred.final_probability * 100 }}%;"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="prediction-badge badge-{{ 'approved' if pred.status == 'Approved' else 'rejected' }}">
+                            {{ pred.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('view_prediction', prediction_id=pred.id) }}" 
+                           class="btn btn-sm btn-primary"
+                           style="padding: 0.25rem 0.75rem;">
+                            <i class="fas fa-eye"></i> View
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 3rem; color: var(--gray);">
+        <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+        <p style="font-size: 1.1rem; margin-bottom: 1.5rem;">No predictions yet</p>
+        <a href="{{ url_for('predict') }}" class="btn btn-primary">
+            <i class="fas fa-calculator"></i> Make Your First Prediction
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    // Chart for approval distribution
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('approvalChart').getContext('2d');
+        const approved = {{ approved_predictions }};
+        const rejected = {{ rejected_predictions }};
+        
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Approved', 'Rejected'],
+                datasets: [{
+                    data: [approved, rejected],
+                    backgroundColor: ['#4cc9f0', '#f72585'],
+                    borderWidth: 3,
+                    borderColor: '#fff',
+                    hoverOffset: 15
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            font: {
+                                size: 14
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                label += context.parsed + ' (' + 
+                                        Math.round(context.parsed / (approved + rejected) * 100) + '%)';
+                                return label;
+                            }
+                        }
+                    }
+                },
+                cutout: '60%'
+            }
+        });
+        
+        // Animate progress bars
+        animateProgressBars();
+    });
+</script>
+{% endblock %}

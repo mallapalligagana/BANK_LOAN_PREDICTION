@@ -1,0 +1,470 @@
+<!-- templates/predict.html -->
+{% extends "base.html" %}
+
+{% block title %}Predict Loan - FedLoan AI{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem; color: var(--primary); display: flex; align-items: center; gap: 10px;">
+    <i class="fas fa-calculator"></i> Loan Prediction
+    {% if not models_loaded %}
+    <span class="model-status" style="margin-left: auto;">
+        <span class="status-indicator status-demo"></span>
+        <span>Demo Mode</span>
+    </span>
+    {% endif %}
+</h1>
+
+<div class="card fade-in">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fas fa-user-circle"></i> Applicant Information
+        </h2>
+        <p style="color: var(--gray); margin-top: 0.5rem;">Enter all applicant details for AI-powered loan prediction analysis</p>
+    </div>
+    
+    <form method="POST" action="{{ url_for('predict') }}" id="predictionForm">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem;">
+            <!-- Personal Information -->
+            <div>
+                <h3 style="margin-bottom: 1.5rem; color: var(--primary); padding: 0.75rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%); border-radius: 10px;">
+                    <i class="fas fa-user"></i> Personal Details
+                </h3>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-birthday-cake"></i> Age *
+                    </label>
+                    <input type="number" name="person_age" class="form-control" min="18" max="100" required value="25">
+                    <small style="color: var(--gray); font-size: 0.85rem;">Age of the applicant (18-100)</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-venus-mars"></i> Gender *
+                    </label>
+                    <select name="person_gender" class="form-control" required>
+                        <option value="">Select Gender</option>
+                        <option value="female" selected>Female</option>
+                        <option value="male">Male</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-graduation-cap"></i> Education Level *
+                    </label>
+                    <select name="person_education" class="form-control" required>
+                        <option value="">Select Education</option>
+                        <option value="High School">High School</option>
+                        <option value="Some College">Some College</option>
+                        <option value="Bachelor" selected>Bachelor</option>
+                        <option value="Master">Master</option>
+                        <option value="Doctorate">Doctorate</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-money-bill-wave"></i> Annual Income ($) *
+                    </label>
+                    <input type="number" name="person_income" class="form-control" min="0" step="1000" required value="50000">
+                    <small style="color: var(--gray); font-size: 0.85rem;">Gross annual income</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-briefcase"></i> Employment Experience (years) *
+                    </label>
+                    <input type="number" name="person_emp_exp" class="form-control" min="0" max="50" step="0.5" required value="2">
+                    <small style="color: var(--gray); font-size: 0.85rem;">Years of work experience</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-home"></i> Home Ownership *
+                    </label>
+                    <select name="person_home_ownership" class="form-control" required>
+                        <option value="">Select Ownership</option>
+                        <option value="RENT" selected>Rent</option>
+                        <option value="OWN">Own</option>
+                        <option value="MORTGAGE">Mortgage</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Loan Information -->
+            <div>
+                <h3 style="margin-bottom: 1.5rem; color: var(--primary); padding: 0.75rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%); border-radius: 10px;">
+                    <i class="fas fa-file-invoice-dollar"></i> Loan Details
+                </h3>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-hand-holding-usd"></i> Loan Amount ($) *
+                    </label>
+                    <input type="number" name="loan_amnt" class="form-control" min="0" step="100" required value="10000">
+                    <small style="color: var(--gray); font-size: 0.85rem;">Requested loan amount</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-bullseye"></i> Loan Intent *
+                    </label>
+                    <select name="loan_intent" class="form-control" required>
+                        <option value="">Select Purpose</option>
+                        <option value="PERSONAL" selected>Personal</option>
+                        <option value="EDUCATION">Education</option>
+                        <option value="MEDICAL">Medical</option>
+                        <option value="VENTURE">Business Venture</option>
+                        <option value="HOMEIMPROVEMENT">Home Improvement</option>
+                        <option value="DEBTCONSOLIDATION">Debt Consolidation</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-percentage"></i> Interest Rate (%) *
+                    </label>
+                    <input type="number" name="loan_int_rate" class="form-control" min="0" max="50" step="0.1" required value="10.0">
+                    <small style="color: var(--gray); font-size: 0.85rem;">Annual interest rate (0-50%)</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-balance-scale"></i> Loan Percent of Income *
+                    </label>
+                    <input type="number" name="loan_percent_income" class="form-control" min="0" max="5" step="0.01" required value="0.2">
+                    <small style="color: var(--gray); font-size: 0.85rem;">(0-5, where 1 = 100% of income)</small>
+                </div>
+            </div>
+            
+            <!-- Credit Information -->
+            <div>
+                <h3 style="margin-bottom: 1.5rem; color: var(--primary); padding: 0.75rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(114, 9, 183, 0.1) 100%); border-radius: 10px;">
+                    <i class="fas fa-chart-line"></i> Credit Information
+                </h3>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-history"></i> Credit History Length (years) *
+                    </label>
+                    <input type="number" name="cb_person_cred_hist_length" class="form-control" min="0" max="50" required value="3">
+                    <small style="color: var(--gray); font-size: 0.85rem;">Years of credit history</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-chart-line"></i> Credit Score *
+                    </label>
+                    <input type="number" name="credit_score" class="form-control" min="300" max="850" required value="650">
+                    <small style="color: var(--gray); font-size: 0.85rem;">FICO credit score (300-850)</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-exclamation-triangle"></i> Previous Loan Defaults *
+                    </label>
+                    <select name="previous_loan_defaults_on_file" class="form-control" required>
+                        <option value="">Select Option</option>
+                        <option value="No" selected>No</option>
+                        <option value="Yes">Yes</option>
+                    </select>
+                    <small style="color: var(--gray); font-size: 0.85rem;">Has the applicant defaulted on previous loans?</small>
+                </div>
+                
+                <!-- Info Box -->
+                <div style="margin-top: 2rem; padding: 1rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.05) 0%, rgba(114, 9, 183, 0.05) 100%); border-radius: 10px; border-left: 4px solid var(--info);">
+                    <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
+                        <i class="fas fa-info-circle" style="color: var(--info); font-size: 1.2rem; margin-top: 0.1rem;"></i>
+                        <div>
+                            <h4 style="color: var(--primary); margin-bottom: 0.5rem; font-size: 0.95rem;">Credit Score Ranges</h4>
+                            <ul style="color: var(--gray); font-size: 0.85rem; margin: 0; padding-left: 1.2rem;">
+                                <li><strong>Excellent:</strong> 800-850</li>
+                                <li><strong>Very Good:</strong> 740-799</li>
+                                <li><strong>Good:</strong> 670-739</li>
+                                <li><strong>Fair:</strong> 580-669</li>
+                                <li><strong>Poor:</strong> 300-579</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Form Actions -->
+        <div style="text-align: center; margin-top: 3rem; padding-top: 2rem; border-top: 2px solid var(--light-gray);">
+            <button type="submit" class="btn btn-primary" style="padding: 1rem 3rem; font-size: 1.1rem;">
+                <i class="fas fa-bolt"></i> Analyze & Predict
+            </button>
+            <button type="reset" class="btn btn-secondary" style="margin-left: 1rem; padding: 1rem 2rem;">
+                <i class="fas fa-redo"></i> Reset Form
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- How It Works -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-info-circle"></i> How Our Prediction Works
+    </h3>
+    
+    <div style="display: flex; gap: 1.5rem; justify-content: space-around; flex-wrap: wrap; margin-top: 1.5rem;">
+        <div style="text-align: center; flex: 1; min-width: 200px;">
+            <div style="width: 70px; height: 70px; background: var(--primary); color: white; 
+                 border-radius: 15px; display: flex; align-items: center; justify-content: center; 
+                 margin: 0 auto 1rem; font-size: 1.5rem;">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <h4 style="color: var(--primary); margin-bottom: 0.5rem;">Secure Processing</h4>
+            <p style="color: var(--gray); font-size: 0.9rem;">Data is processed securely using federated learning</p>
+        </div>
+        
+        <div style="text-align: center; flex: 1; min-width: 200px;">
+            <div style="width: 70px; height: 70px; background: var(--success); color: white; 
+                 border-radius: 15px; display: flex; align-items: center; justify-content: center; 
+                 margin: 0 auto 1rem; font-size: 1.5rem;">
+                <i class="fas fa-brain"></i>
+            </div>
+            <h4 style="color: var(--primary); margin-bottom: 0.5rem;">13-Factor Analysis</h4>
+            <p style="color: var(--gray); font-size: 0.9rem;">All 13 factors are analyzed for accurate prediction</p>
+        </div>
+        
+        <div style="text-align: center; flex: 1; min-width: 200px;">
+            <div style="width: 70px; height: 70px; background: var(--warning); color: white; 
+                 border-radius: 15px; display: flex; align-items: center; justify-content: center; 
+                 margin: 0 auto 1rem; font-size: 1.5rem;">
+                <i class="fas fa-chart-bar"></i>
+            </div>
+            <h4 style="color: var(--primary); margin-bottom: 0.5rem;">Explainable AI</h4>
+            <p style="color: var(--gray); font-size: 0.9rem;">LIME provides transparent decision explanations</p>
+        </div>
+    </div>
+</div>
+
+<!-- Important Factors -->
+<div class="card fade-in" style="margin-top: 2rem;">
+    <h3 class="card-title">
+        <i class="fas fa-star"></i> Key Factors Considered
+    </h3>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
+        <div style="display: flex; align-items: center; gap: 1rem; padding: 1rem; background: linear-gradient(135deg, rgba(76, 201, 240, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%); border-radius: 10px;">
+            <i class="fas fa-chart-line" style="color: var(--success); font-size: 1.5rem;"></i>
+            <div>
+                <div style="font-weight: 600; color: var(--dark);">Credit Score</div>
+                <div style="color: var(--gray); font-size: 0.9rem;">Most important factor (35% weight)</div>
+            </div>
+        </div>
+        
+        <div style="display: flex; align-items: center; gap: 1rem; padding: 1rem; background: linear-gradient(135deg, rgba(67, 97, 238, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%); border-radius: 10px;">
+            <i class="fas fa-money-bill-wave" style="color: var(--primary); font-size: 1.5rem;"></i>
+            <div>
+                <div style="font-weight: 600; color: var(--dark);">Income & Debt Ratio</div>
+                <div style="color: var(--gray); font-size: 0.9rem;">Income stability and debt burden (25% weight)</div>
+            </div>
+        </div>
+        
+        <div style="display: flex; align-items: center; gap: 1rem; padding: 1rem; background: linear-gradient(135deg, rgba(248, 150, 30, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%); border-radius: 10px;">
+            <i class="fas fa-history" style="color: var(--warning); font-size: 1.5rem;"></i>
+            <div>
+                <div style="font-weight: 600; color: var(--dark);">Credit History</div>
+                <div style="color: var(--gray); font-size: 0.9rem;">Length and quality of credit (20% weight)</div>
+            </div>
+        </div>
+        
+        <div style="display: flex; align-items: center; gap: 1rem; padding: 1rem; background: linear-gradient(135deg, rgba(247, 37, 133, 0.1) 0%, rgba(255, 255, 255, 0.1) 100%); border-radius: 10px;">
+            <i class="fas fa-exclamation-triangle" style="color: var(--danger); font-size: 1.5rem;"></i>
+            <div>
+                <div style="font-weight: 600; color: var(--dark);">Default History</div>
+                <div style="color: var(--gray); font-size: 0.9rem;">Previous loan defaults (20% weight)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Validation Script -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('predictionForm');
+    
+    // Real-time validation
+    form.addEventListener('input', function(e) {
+        const target = e.target;
+        
+        // Validate credit score
+        if (target.name === 'credit_score') {
+            const score = parseInt(target.value);
+            if (score < 300 || score > 850) {
+                target.style.borderColor = 'var(--danger)';
+                showTooltip(target, 'Credit score must be between 300 and 850');
+            } else {
+                target.style.borderColor = '';
+                hideTooltip(target);
+            }
+        }
+        
+        // Validate age
+        if (target.name === 'person_age') {
+            const age = parseInt(target.value);
+            if (age < 18 || age > 100) {
+                target.style.borderColor = 'var(--danger)';
+                showTooltip(target, 'Age must be between 18 and 100');
+            } else {
+                target.style.borderColor = '';
+                hideTooltip(target);
+            }
+        }
+        
+        // Validate loan percent income
+        if (target.name === 'loan_percent_income') {
+            const value = parseFloat(target.value);
+            if (value < 0 || value > 5) {
+                target.style.borderColor = 'var(--danger)';
+                showTooltip(target, 'Value must be between 0 and 5');
+            } else {
+                target.style.borderColor = '';
+                hideTooltip(target);
+            }
+        }
+        
+        // Validate employment experience
+        if (target.name === 'person_emp_exp') {
+            const exp = parseFloat(target.value);
+            if (exp < 0 || exp > 50) {
+                target.style.borderColor = 'var(--danger)';
+                showTooltip(target, 'Experience must be between 0 and 50 years');
+            } else {
+                target.style.borderColor = '';
+                hideTooltip(target);
+            }
+        }
+        
+        // Validate interest rate
+        if (target.name === 'loan_int_rate') {
+            const rate = parseFloat(target.value);
+            if (rate < 0 || rate > 50) {
+                target.style.borderColor = 'var(--danger)';
+                showTooltip(target, 'Interest rate must be between 0% and 50%');
+            } else {
+                target.style.borderColor = '';
+                hideTooltip(target);
+            }
+        }
+        
+        // Validate credit history length
+        if (target.name === 'cb_person_cred_hist_length') {
+            const length = parseInt(target.value);
+            if (length < 0 || length > 50) {
+                target.style.borderColor = 'var(--danger)';
+                showTooltip(target, 'Credit history must be between 0 and 50 years');
+            } else {
+                target.style.borderColor = '';
+                hideTooltip(target);
+            }
+        }
+    });
+    
+    function showTooltip(element, message) {
+        let tooltip = element.parentNode.querySelector('.tooltip');
+        if (!tooltip) {
+            tooltip = document.createElement('div');
+            tooltip.className = 'tooltip';
+            tooltip.style.position = 'absolute';
+            tooltip.style.background = 'var(--danger)';
+            tooltip.style.color = 'white';
+            tooltip.style.padding = '0.5rem 0.75rem';
+            tooltip.style.borderRadius = '6px';
+            tooltip.style.fontSize = '0.85rem';
+            tooltip.style.zIndex = '1000';
+            tooltip.style.maxWidth = '250px';
+            tooltip.style.boxShadow = '0 2px 10px rgba(0,0,0,0.1)';
+            element.parentNode.style.position = 'relative';
+            element.parentNode.appendChild(tooltip);
+        }
+        tooltip.textContent = message;
+        tooltip.style.display = 'block';
+    }
+    
+    function hideTooltip(element) {
+        const tooltip = element.parentNode.querySelector('.tooltip');
+        if (tooltip) {
+            tooltip.style.display = 'none';
+        }
+    }
+    
+    // Form submission handler
+    form.addEventListener('submit', function(e) {
+        if (!models_loaded) {
+            if (!confirm('⚠ Running in demo mode. Predictions will be simulated. Continue?')) {
+                e.preventDefault();
+                return false;
+            }
+        }
+        return true;
+    });
+    
+    // Auto-calculate loan percent income if both income and loan amount are provided
+    const incomeInput = document.querySelector('input[name="person_income"]');
+    const loanAmountInput = document.querySelector('input[name="loan_amnt"]');
+    const loanPercentInput = document.querySelector('input[name="loan_percent_income"]');
+    
+    function calculateLoanPercent() {
+        if (incomeInput.value && loanAmountInput.value) {
+            const income = parseFloat(incomeInput.value);
+            const loanAmount = parseFloat(loanAmountInput.value);
+            if (income > 0) {
+                const percent = loanAmount / income;
+                loanPercentInput.value = percent.toFixed(2);
+            }
+        }
+    }
+    
+    incomeInput.addEventListener('change', calculateLoanPercent);
+    loanAmountInput.addEventListener('change', calculateLoanPercent);
+    
+    // Calculate debt-to-income ratio
+    calculateLoanPercent();
+});
+</script>
+
+<style>
+.tooltip {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 5px;
+    background: var(--danger);
+    color: white;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    z-index: 1000;
+    max-width: 250px;
+    display: none;
+}
+
+.tooltip::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 20px;
+    border-width: 0 5px 5px 5px;
+    border-style: solid;
+    border-color: transparent transparent var(--danger) transparent;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .form-group {
+        margin-bottom: 1rem;
+    }
+    
+    .card {
+        padding: 1.5rem;
+    }
+}
+</style>
+{% endblock %}
